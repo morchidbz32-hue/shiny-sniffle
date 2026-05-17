@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة التحكم - ملفات Supabase</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #161b24;
+    --surface2: #1e2533;
+    --border: rgba(255,255,255,0.07);
+    --accent: #4f8ef7;
+    --accent2: #7c5cfc;
+    --danger: #e8445a;
+    --success: #3ecf8e;
+    --warning: #f5a623;
+    --text: #e8eaf0;
+    --text2: rgba(232,234,240,0.55);
+    --radius: 14px;
+  }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    direction: rtl;
+  }
+
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+
+  .topbar-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .topbar-title .icon {
+    width: 38px;
+    height: 38px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+  }
+
+  .topbar-title h1 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  .topbar-title p {
+    font-size: 0.75rem;
+    color: var(--text2);
+    margin-top: 1px;
+  }
+
+  .topbar-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 18px;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.18s ease;
+    font-family: inherit;
+  }
+
+  .btn:active { transform: scale(0.97); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(79,142,247,0.3);
+  }
+
+  .btn-primary:hover { box-shadow: 0 6px 20px rgba(79,142,247,0.45); transform: translateY(-1px); }
+
+  .btn-danger {
+    background: rgba(232,68,90,0.12);
+    color: var(--danger);
+    border: 1px solid rgba(232,68,90,0.3);
+  }
+
+  .btn-danger:hover { background: rgba(232,68,90,0.22); }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover { background: rgba(255,255,255,0.07); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    min-height: calc(100vh - 73px);
+  }
+
+  .sidebar {
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    padding: 20px 0;
+    position: sticky;
+    top: 73px;
+    height: calc(100vh - 73px);
+    overflow-y: auto;
+  }
+
+  .sidebar-section {
+    padding: 0 12px;
+    margin-bottom: 6px;
+  }
+
+  .sidebar-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text2);
+    padding: 8px 8px 4px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-size: 0.9rem;
+    color: var(--text2);
+    user-select: none;
+  }
+
+  .nav-item:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+
+  .nav-item.active {
+    background: linear-gradient(135deg, rgba(79,142,247,0.15), rgba(124,92,252,0.15));
+    color: var(--accent);
+    font-weight: 600;
+    border: 1px solid rgba(79,142,247,0.2);
+  }
+
+  .nav-item .badge-count {
+    margin-right: auto;
+    background: rgba(255,255,255,0.08);
+    color: var(--text2);
+    font-size: 0.7rem;
+    padding: 2px 7px;
+    border-radius: 20px;
+    font-weight: 700;
+    min-width: 22px;
+    text-align: center;
+  }
+
+  .nav-item.active .badge-count {
+    background: rgba(79,142,247,0.2);
+    color: var(--accent);
+  }
+
+  .main {
+    padding: 28px;
+    overflow-y: auto;
+  }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--c1), var(--c2));
+  }
+
+  .stat-card .stat-icon {
+    font-size: 1.5rem;
+    margin-bottom: 12px;
+  }
+
+  .stat-card .stat-value {
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -1px;
+    color: var(--text);
+  }
+
+  .stat-card .stat-label {
+    font-size: 0.8rem;
+    color: var(--text2);
+    margin-top: 4px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+
+  .section-header h2 {
+    font-size: 1.05rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .images-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px;
+  }
+
+  .image-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .image-card:hover {
+    border-color: rgba(79,142,247,0.4);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  }
+
+  .image-card img {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    display: block;
+    cursor: pointer;
+    transition: transform 0.3s;
+  }
+
+  .image-card:hover img { transform: scale(1.04); }
+
+  .image-card .card-meta {
+    padding: 10px 12px;
+  }
+
+  .card-filename {
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 4px;
+  }
+
+  .card-victim {
+    font-size: 0.72rem;
+    color: var(--accent);
+    margin-bottom: 3px;
+  }
+
+  .card-date {
+    font-size: 0.68rem;
+    color: var(--text2);
+  }
+
+  .card-size {
+    font-size: 0.68rem;
+    color: var(--text2);
+  }
+
+  .videos-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .video-row {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    transition: all 0.18s;
+  }
+
+  .video-row:hover {
+    border-color: rgba(79,142,247,0.35);
+    background: var(--surface2);
+  }
+
+  .video-thumb {
+    width: 80px;
+    height: 52px;
+    background: linear-gradient(135deg, #1a1f2e, #242b3d);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+  }
+
+  .video-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .video-name {
+    font-size: 0.88rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 4px;
+  }
+
+  .video-victim {
+    font-size: 0.75rem;
+    color: var(--accent);
+    margin-bottom: 2px;
+  }
+
+  .video-meta {
+    font-size: 0.72rem;
+    color: var(--text2);
+    display: flex;
+    gap: 10px;
+  }
+
+  .video-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .files-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .files-table thead tr {
+    background: var(--surface2);
+  }
+
+  .files-table th {
+    padding: 11px 14px;
+    text-align: right;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .files-table td {
+    padding: 12px 14px;
+    font-size: 0.84rem;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    vertical-align: middle;
+  }
+
+  .files-table tbody tr { transition: background 0.15s; }
+  .files-table tbody tr:hover { background: rgba(255,255,255,0.03); }
+
+  .file-icon-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .file-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--surface2);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .victims-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .victim-row {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .victim-avatar {
+    width: 42px;
+    height: 42px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .victim-info { flex: 1; min-width: 0; }
+
+  .victim-id {
+    font-size: 0.8rem;
+    font-weight: 700;
+    margin-bottom: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .victim-sub {
+    font-size: 0.73rem;
+    color: var(--text2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .logs-container {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .log-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 0.82rem;
+    transition: background 0.15s;
+  }
+
+  .log-row:last-child { border-bottom: none; }
+  .log-row:hover { background: rgba(255,255,255,0.03); }
+
+  .log-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .log-action {
+    font-weight: 600;
+    min-width: 140px;
+    color: var(--accent);
+  }
+
+  .log-detail { flex: 1; color: var(--text2); }
+
+  .log-time {
+    font-size: 0.72rem;
+    color: var(--text2);
+    white-space: nowrap;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text2);
+  }
+
+  .empty-state .empty-icon { font-size: 3rem; margin-bottom: 12px; }
+  .empty-state p { font-size: 0.9rem; }
+
+  .loading-spinner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px;
+    flex-direction: column;
+    gap: 14px;
+    color: var(--text2);
+    font-size: 0.9rem;
+  }
+
+  .spinner {
+    width: 36px; height: 36px;
+    border: 3px solid rgba(255,255,255,0.1);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .badge-type {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  .badge-image { background: rgba(52,199,89,0.15); color: #3ecf8e; }
+  .badge-video { background: rgba(79,142,247,0.15); color: #4f8ef7; }
+  .badge-file  { background: rgba(245,166,35,0.15); color: #f5a623; }
+
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(6px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  .modal-overlay.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 28px;
+    max-width: 480px;
+    width: 90%;
+    text-align: center;
+  }
+
+  .modal h3 { font-size: 1.15rem; font-weight: 700; margin-bottom: 10px; }
+  .modal p { font-size: 0.88rem; color: var(--text2); margin-bottom: 22px; line-height: 1.6; }
+
+  .modal-actions { display: flex; gap: 10px; justify-content: center; }
+
+  .img-preview-modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+    max-width: 90vw;
+    max-height: 90vh;
+    position: relative;
+  }
+
+  .img-preview-modal img {
+    max-width: 90vw;
+    max-height: 80vh;
+    display: block;
+    object-fit: contain;
+  }
+
+  .img-preview-close {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(0,0,0,0.6);
+    border: none;
+    color: #fff;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+  }
+
+  .img-preview-close:hover { background: rgba(255,255,255,0.2); }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 22px;
+    border-radius: 12px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    z-index: 2000;
+    opacity: 0;
+    transition: all 0.25s;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .toast.success { border-color: rgba(62,207,142,0.4); color: var(--success); }
+  .toast.error   { border-color: rgba(232,68,90,0.4); color: var(--danger); }
+
+  @media (max-width: 768px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .main { padding: 16px; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .images-grid { grid-template-columns: repeat(2, 1fr); }
+    .topbar { padding: 14px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Topbar -->
+<header class="topbar">
+  <div class="topbar-title">
+    <div class="icon">🛡️</div>
+    <div>
+      <h1>لوحة التحكم</h1>
+      <p>Supabase Storage Dashboard</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <button class="btn btn-secondary" onclick="refreshAll()">🔄 تحديث</button>
+    <button class="btn btn-danger" onclick="openDeleteModal()">🗑️ حذف الكل</button>
+  </div>
+</header>
+
+<!-- Layout -->
+<div class="layout">
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">القائمة</div>
+      <div class="nav-item active" onclick="showPage('overview', this)">
+        <span>📊</span> نظرة عامة
+        <span class="badge-count" id="nav-overview">-</span>
+      </div>
+      <div class="nav-item" onclick="showPage('images', this)">
+        <span>🖼️</span> الصور
+        <span class="badge-count" id="nav-images">0</span>
+      </div>
+      <div class="nav-item" onclick="showPage('videos', this)">
+        <span>🎬</span> الفيديوهات
+        <span class="badge-count" id="nav-videos">0</span>
+      </div>
+      <div class="nav-item" onclick="showPage('files', this)">
+        <span>📁</span> الملفات
+        <span class="badge-count" id="nav-files">0</span>
+      </div>
+    </div>
+    <div class="sidebar-section" style="margin-top:8px">
+      <div class="sidebar-label">البيانات</div>
+      <div class="nav-item" onclick="showPage('victims', this)">
+        <span>👤</span> الضحايا
+        <span class="badge-count" id="nav-victims">0</span>
+      </div>
+      <div class="nav-item" onclick="showPage('logs', this)">
+        <span>📋</span> السجلات
+        <span class="badge-count" id="nav-logs">0</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="main">
+
+    <!-- Overview -->
+    <div id="page-overview" class="page active">
+      <div class="stats-grid">
+        <div class="stat-card" style="--c1:#4f8ef7;--c2:#7c5cfc">
+          <div class="stat-icon">👤</div>
+          <div class="stat-value" id="stat-victims">-</div>
+          <div class="stat-label">إجمالي الضحايا</div>
+        </div>
+        <div class="stat-card" style="--c1:#3ecf8e;--c2:#27ae60">
+          <div class="stat-icon">🖼️</div>
+          <div class="stat-value" id="stat-images">-</div>
+          <div class="stat-label">صورة مسروقة</div>
+        </div>
+        <div class="stat-card" style="--c1:#4f8ef7;--c2:#00b4d8">
+          <div class="stat-icon">🎬</div>
+          <div class="stat-value" id="stat-videos">-</div>
+          <div class="stat-label">فيديو مسروق</div>
+        </div>
+        <div class="stat-card" style="--c1:#f5a623;--c2:#e8445a">
+          <div class="stat-icon">📁</div>
+          <div class="stat-value" id="stat-files">-</div>
+          <div class="stat-label">ملف مسروق</div>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <h2>📋 آخر النشاطات</h2>
+      </div>
+      <div id="overview-logs">
+        <div class="loading-spinner"><div class="spinner"></div>جاري التحميل...</div>
+      </div>
+    </div>
+
+    <!-- Images -->
+    <div id="page-images" class="page">
+      <div class="section-header">
+        <h2>🖼️ الصور المسروقة</h2>
+        <span id="images-count" style="font-size:0.8rem;color:var(--text2)">0 صورة</span>
+      </div>
+      <div id="images-container">
+        <div class="loading-spinner"><div class="spinner"></div>جاري التحميل...</div>
+      </div>
+    </div>
+
+    <!-- Videos -->
+    <div id="page-videos" class="page">
+      <div class="section-header">
+        <h2>🎬 الفيديوهات المسروقة</h2>
+        <span id="videos-count" style="font-size:0.8rem;color:var(--text2)">0 فيديو</span>
+      </div>
+      <div id="videos-container">
+        <div class="loading-spinner"><div class="spinner"></div>جاري التحميل...</div>
+      </div>
+    </div>
+
+    <!-- Files -->
+    <div id="page-files" class="page">
+      <div class="section-header">
+        <h2>📁 الملفات المسروقة</h2>
+        <span id="files-count" style="font-size:0.8rem;color:var(--text2)">0 ملف</span>
+      </div>
+      <div id="files-container">
+        <div class="loading-spinner"><div class="spinner"></div>جاري التحميل...</div>
+      </div>
+    </div>
+
+    <!-- Victims -->
+    <div id="page-victims" class="page">
+      <div class="section-header">
+        <h2>👤 قائمة الضحايا</h2>
+        <span id="victims-count" style="font-size:0.8rem;color:var(--text2)">0 ضحية</span>
+      </div>
+      <div id="victims-container">
+        <div class="loading-spinner"><div class="spinner"></div>جاري التحميل...</div>
+      </div>
+    </div>
+
+    <!-- Logs -->
+    <div id="page-logs" class="page">
+      <div class="section-header">
+        <h2>📋 سجل العمليات</h2>
+        <span id="logs-count" style="font-size:0.8rem;color:var(--text2)">0 سجل</span>
+      </div>
+      <div id="logs-container">
+        <div class="loading-spinner"><div class="spinner"></div>جاري التحميل...</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Delete Confirm Modal -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal">
+    <div style="font-size:2.5rem;margin-bottom:14px">⚠️</div>
+    <h3>حذف جميع البيانات</h3>
+    <p>
+      سيتم حذف جميع الضحايا، الصور، الفيديوهات، الملفات والسجلات بشكل نهائي من قاعدة البيانات والتخزين.<br>
+      <strong>هذا الإجراء لا يمكن التراجع عنه.</strong>
+    </p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeDeleteModal()">إلغاء</button>
+      <button class="btn btn-danger" onclick="confirmDeleteAll()">🗑️ حذف الكل نهائياً</button>
+    </div>
+  </div>
+</div>
+
+<!-- Image Preview Modal -->
+<div class="modal-overlay" id="imgPreviewModal">
+  <div class="img-preview-modal">
+    <button class="img-preview-close" onclick="closeImgPreview()">✕</button>
+    <img id="imgPreviewSrc" src="" alt="معاينة" />
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="script.js"></script>
+<script>
+  const { supabase } = window.SupabaseConfig;
+  let victimsMap = {};
+  let currentPage = 'overview';
+
+  // ========== Navigation ==========
+  function showPage(page, el) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-' + page).classList.add('active');
+    if (el) el.classList.add('active');
+    currentPage = page;
+    loadPage(page);
+  }
+
+  function loadPage(page) {
+    if (page === 'overview') loadOverview();
+    else if (page === 'images') loadImages();
+    else if (page === 'videos') loadVideos();
+    else if (page === 'files') loadFiles();
+    else if (page === 'victims') loadVictims();
+    else if (page === 'logs') loadLogs();
+  }
+
+  async function refreshAll() {
+    await loadVictimsMap();
+    loadPage(currentPage);
+    loadStats();
+    showToast('تم التحديث بنجاح', 'success');
+  }
+
+  // ========== Victims Map ==========
+  async function loadVictimsMap() {
+    const { data } = await supabase.from('victims').select('*');
+    victimsMap = {};
+    (data || []).forEach(v => { victimsMap[v.id] = v; });
+    return data || [];
+  }
+
+  function getVictimName(victimId) {
+    const v = victimsMap[victimId];
+    if (!v) return `#${String(victimId).slice(0,8)}`;
+    return v.session_id ? v.session_id.slice(0,12) + '...' : `#${victimId}`;
+  }
+
+  // ========== Stats ==========
+  async function loadStats() {
+    const [
+      { count: vc },
+      { count: ic },
+      { count: vdc },
+      { count: fc },
+      { count: lc }
+    ] = await Promise.all([
+      supabase.from('victims').select('*', { count: 'exact', head: true }),
+      supabase.from('stolen_images').select('*', { count: 'exact', head: true }),
+      supabase.from('stolen_videos').select('*', { count: 'exact', head: true }),
+      supabase.from('stolen_files').select('*', { count: 'exact', head: true }),
+      supabase.from('dashboard_logs').select('*', { count: 'exact', head: true })
+    ]);
+
+    document.getElementById('stat-victims').textContent = vc || 0;
+    document.getElementById('stat-images').textContent = ic || 0;
+    document.getElementById('stat-videos').textContent = vdc || 0;
+    document.getElementById('stat-files').textContent = fc || 0;
+
+    document.getElementById('nav-overview').textContent = (ic||0) + (vdc||0) + (fc||0);
+    document.getElementById('nav-images').textContent = ic || 0;
+    document.getElementById('nav-videos').textContent = vdc || 0;
+    document.getElementById('nav-files').textContent = fc || 0;
+    document.getElementById('nav-victims').textContent = vc || 0;
+    document.getElementById('nav-logs').textContent = lc || 0;
+  }
+
+  // ========== Overview ==========
+  async function loadOverview() {
+    const el = document.getElementById('overview-logs');
+    el.innerHTML = '<div class="loading-spinner"><div class="spinner"></div>جاري التحميل...</div>';
+    const { data } = await supabase
+      .from('dashboard_logs')
+      .select('*')
+      .order('logged_at', { ascending: false })
+      .limit(20);
+
+    if (!data || data.length === 0) {
+      el.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>لا توجد نشاطات بعد</p></div>';
+      return;
+    }
+
+    el.innerHTML = '<div class="logs-container">' +
+      data.map(log => `
+        <div class="log-row">
+          <span class="log-dot" style="background:var(--accent)"></span>
+          <span class="log-action">${escHtml(log.action || '')}</span>
+          <span class="log-detail">${escHtml(log.detail || '')}</span>
+          <span class="log-time">${formatDate(log.logged_at)}</span>
+        </div>
+      `).join('') + '</div>';
+  }
+
+  // ========== Images ==========
+  async function loadImages() {
+    const el = document.getElementById('images-container');
+    el.innerHTML = '<div class="loading-spinner"><div class="spinner"></div>جاري التحميل...</div>';
+
+    const { data } = await supabase
+      .from('stolen_images')
+      .select('*')
+      .order('uploaded_at', { ascending: false });
+
+    document.getElementById('images-count').textContent = `${(data || []).length} صورة`;
+
+    if (!data || data.length === 0) {
+      el.innerHTML = '<div class="empty-state"><div class="empty-icon">🖼️</div><p>لا توجد صور مسروقة بعد</p></div>';
+      return;
+    }
+
+    el.innerHTML = '<div class="images-grid">' +
+      data.map(img => `
+        <div class="image-card">
+          <img
+            src="${escAttr(img.public_url)}"
+            alt="${escAttr(img.file_name)}"
+            onclick="openImgPreview('${escAttr(img.public_url)}')"
+            onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22160%22><rect fill=%22%231e2533%22 width=%22200%22 height=%22160%22/><text x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22%23666%22 font-size=%2232%22>❌</text></svg>'"
+            loading="lazy"
+          />
+          <div class="card-meta">
+            <div class="card-filename" title="${escAttr(img.file_name)}">${escHtml(img.file_name || 'بدون اسم')}</div>
+            <div class="card-victim">👤 ${escHtml(getVictimName(img.victim_id))}</div>
+            <div class="card-date">${formatDate(img.uploaded_at)}</div>
+            <div class="card-size">${formatSize(img.file_size)}</div>
+          </div>
+        </div>
+      `).join('') + '</div>';
+  }
+
+  // ========== Videos ==========
+  async function loadVideos() {
+    const el = document.getElementById('videos-container');
+    el.innerHTML = '<div class="loading-spinner"><div class="spinner"></div>جاري التحميل...</div>';
+
+    const { data } = await supabase
+      .from('stolen_videos')
+      .select('*')
+      .order('uploaded_at', { ascending: false });
+
+    document.getElementById('videos-count').textContent = `${(data || []).length} فيديو`;
+
+    if (!data || data.length === 0) {
+      el.innerHTML = '<div class="empty-state"><div class="empty-icon">🎬</div><p>لا توجد فيديوهات مسروقة بعد</p></div>';
+      return;
+    }
+
+    el.innerHTML = '<div class="videos-list">' +
+      data.map(vid => `
+        <div class="video-row">
+          <div class="video-thumb">🎬</div>
+          <div class="video-info">
+            <div class="video-name" title="${escAttr(vid.file_name)}">${escHtml(vid.file_name || 'بدون اسم')}</div>
+            <div class="video-victim">👤 ${escHtml(getVictimName(vid.victim_id))}</div>
+            <div class="video-meta">
+              <span>${formatDate(vid.uploaded_at)}</span>
+              <span>${formatSize(vid.file_size)}</span>
+              <span>${escHtml(vid.mime_type || '')}</span>
+            </div>
+          </div>
+          <div class="video-actions">
+            <a href="${escAttr(vid.public_url)}" target="_blank" class="btn btn-primary">▶ تشغيل</a>
+            <a href="${escAttr(vid.public_url)}" download class="btn btn-secondary">⬇ تحميل</a>
+          </div>
+        </div>
+      `).join('') + '</div>';
+  }
+
+  // ========== Files ==========
+  async function loadFiles() {
+    const el = document.getElementById('files-container');
+    el.innerHTML = '<div class="loading-spinner"><div class="spinner"></div>جاري التحميل...</div>';
+
+    const { data } = await supabase
+      .from('stolen_files')
+      .select('*')
+      .order('uploaded_at', { ascending: false });
+
+    document.getElementById('files-count').textContent = `${(data || []).length} ملف`;
+
+    if (!data || data.length === 0) {
+      el.innerHTML = '<div class="empty-state"><div class="empty-icon">📁</div><p>لا توجد ملفات مسروقة بعد</p></div>';
+      return;
+    }
+
+    el.innerHTML = `
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden">
+        <table class="files-table">
+          <thead>
+            <tr>
+              <th>اسم الملف</th>
+              <th>الضحية</th>
+              <th>النوع</th>
+              <th>الحجم</th>
+              <th>التاريخ</th>
+              <th>الإجراء</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${data.map(f => `
+              <tr>
+                <td>
+                  <div class="file-icon-cell">
+                    <div class="file-icon">${getFileIcon(f.mime_type)}</div>
+                    <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px" title="${escAttr(f.file_name)}">${escHtml(f.file_name || 'بدون اسم')}</span>
+                  </div>
+                </td>
+                <td style="color:var(--accent)">${escHtml(getVictimName(f.victim_id))}</td>
+                <td><span class="badge-type badge-file">${escHtml(f.mime_type ? f.mime_type.split('/')[1] || f.mime_type : 'غير معروف')}</span></td>
+                <td style="color:var(--text2)">${formatSize(f.file_size)}</td>
+                <td style="color:var(--text2);font-size:0.78rem">${formatDate(f.uploaded_at)}</td>
+                <td>
+                  <a href="${escAttr(f.public_url)}" target="_blank" class="btn btn-secondary" style="padding:6px 12px;font-size:0.78rem">⬇ تحميل</a>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  // ========== Victims ==========
+  async function loadVictims() {
+    const el = document.getElementById('victims-container');
+    el.innerHTML = '<div class="loading-spinner"><div class="spinner"></div>جاري التحميل...</div>';
+
+    const { data } = await supabase
+      .from('victims')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    document.getElementById('victims-count').textContent = `${(data || []).length} ضحية`;
+
+    if (!data || data.length === 0) {
+      el.innerHTML = '<div class="empty-state"><div class="empty-icon">👤</div><p>لا توجد ضحايا بعد</p></div>';
+      return;
+    }
+
+    el.innerHTML = '<div class="victims-list">' +
+      data.map(v => {
+        let info = {};
+        try { info = JSON.parse(v.device_info || '{}'); } catch(e) {}
+        return `
+          <div class="victim-row">
+            <div class="victim-avatar">${(v.session_id || 'U').charAt(0).toUpperCase()}</div>
+            <div class="victim-info">
+              <div class="victim-id">معرف الجلسة: ${escHtml(v.session_id ? v.session_id.slice(0,20) + '...' : v.id)}</div>
+              <div class="victim-sub">
+                ${v.ip_address ? '🌐 ' + escHtml(v.ip_address) + ' &nbsp;|&nbsp; ' : ''}
+                ${info.platform ? '💻 ' + escHtml(info.platform) + ' &nbsp;|&nbsp; ' : ''}
+                ${info.language ? '🌍 ' + escHtml(info.language) + ' &nbsp;|&nbsp; ' : ''}
+                📅 ${formatDate(v.created_at)}
+              </div>
+            </div>
+          </div>`;
+      }).join('') + '</div>';
+  }
+
+  // ========== Logs ==========
+  async function loadLogs() {
+    const el = document.getElementById('logs-container');
+    el.innerHTML = '<div class="loading-spinner"><div class="spinner"></div>جاري التحميل...</div>';
+
+    const { data } = await supabase
+      .from('dashboard_logs')
+      .select('*')
+      .order('logged_at', { ascending: false })
+      .limit(100);
+
+    document.getElementById('logs-count').textContent = `${(data || []).length} سجل`;
+
+    if (!data || data.length === 0) {
+      el.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>لا توجد سجلات بعد</p></div>';
+      return;
+    }
+
+    el.innerHTML = '<div class="logs-container">' +
+      data.map(log => `
+        <div class="log-row">
+          <span class="log-dot" style="background:${getLogColor(log.action)}"></span>
+          <span class="log-action">${escHtml(log.action || '')}</span>
+          <span class="log-detail">${escHtml(log.detail || '')}</span>
+          <span class="log-time">${formatDate(log.logged_at)}</span>
+        </div>
+      `).join('') + '</div>';
+  }
+
+  // ========== Delete All ==========
+  function openDeleteModal() {
+    document.getElementById('deleteModal').classList.add('open');
+  }
+
+  function closeDeleteModal() {
+    document.getElementById('deleteModal').classList.remove('open');
+  }
+
+  async function confirmDeleteAll() {
+    closeDeleteModal();
+    showToast('جاري الحذف...', '');
+
+    const result = await window.SupabaseConfig.deleteAllData();
+
+    if (result.success) {
+      showToast('تم حذف جميع البيانات بنجاح', 'success');
+      victimsMap = {};
+      await loadStats();
+      loadPage(currentPage);
+    } else {
+      showToast('فشل الحذف: ' + (result.error || 'خطأ غير معروف'), 'error');
+    }
+  }
+
+  // ========== Image Preview ==========
+  function openImgPreview(url) {
+    document.getElementById('imgPreviewSrc').src = url;
+    document.getElementById('imgPreviewModal').classList.add('open');
+  }
+
+  function closeImgPreview() {
+    document.getElementById('imgPreviewModal').classList.remove('open');
+    document.getElementById('imgPreviewSrc').src = '';
+  }
+
+  document.getElementById('imgPreviewModal').addEventListener('click', function(e) {
+    if (e.target === this) closeImgPreview();
+  });
+
+  document.getElementById('deleteModal').addEventListener('click', function(e) {
+    if (e.target === this) closeDeleteModal();
+  });
+
+  // ========== Toast ==========
+  let toastTimer;
+  function showToast(msg, type = '') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast show ' + type;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.className = 'toast'; }, 3000);
+  }
+
+  // ========== Helpers ==========
+  function escHtml(str) {
+    return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function escAttr(str) {
+    return String(str || '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '-';
+    try {
+      return new Date(iso).toLocaleString('ar-SA', {
+        year: 'numeric', month: 'short', day: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    } catch(e) { return iso; }
+  }
+
+  function formatSize(bytes) {
+    if (!bytes) return '-';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function getFileIcon(mime) {
+    if (!mime) return '📄';
+    if (mime.startsWith('image/')) return '🖼️';
+    if (mime.startsWith('video/')) return '🎬';
+    if (mime.startsWith('audio/')) return '🎵';
+    if (mime.includes('pdf')) return '📑';
+    if (mime.includes('zip') || mime.includes('rar') || mime.includes('7z')) return '🗜️';
+    if (mime.includes('word') || mime.includes('document')) return '📝';
+    if (mime.includes('sheet') || mime.includes('excel')) return '📊';
+    return '📄';
+  }
+
+  function getLogColor(action) {
+    if (!action) return 'var(--text2)';
+    if (action.includes('upload')) return 'var(--success)';
+    if (action.includes('delete')) return 'var(--danger)';
+    if (action.includes('session')) return 'var(--accent)';
+    return 'var(--warning)';
+  }
+
+  // ========== Init ==========
+  async function init() {
+    await loadVictimsMap();
+    await loadStats();
+    loadOverview();
+  }
+
+  init();
+</script>
+</body>
+</html>
